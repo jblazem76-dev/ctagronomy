@@ -13,7 +13,7 @@ const SKIP = /^(favicon-|cta-qr)/;
 async function* walk(dir, rel = '') {
   for (const e of await readdir(dir, { withFileTypes: true })) {
     if (e.isDirectory()) {
-      if (['opt', 'labels', 'products'].includes(e.name)) continue;
+      if (['opt', 'labels', 'products', 'email'].includes(e.name)) continue;
       yield* walk(join(dir, e.name), join(rel, e.name));
     } else if (/\.(jpe?g|png)$/i.test(e.name) && !SKIP.test(e.name)) yield join(rel, e.name);
   }
