@@ -1,0 +1,138 @@
+---
+// Client progress page for Springbrook Country Club. Linked from email only: noindex, and left out of the
+// nav, sitemap and site search on purpose.
+import Img from '../../components/Img.astro';
+import Base from '../../layouts/Base.astro';
+import { bySlug } from '../../data/content.mjs';
+import { SITE } from '../../data/site.mjs';
+
+// Greens sprays from the 2026 spray notes and whiteboard. CTA products only, in oz per 1,000 sq ft. Tank totals
+// are converted on the 4 acres of greens in the notes: 2.5 gal = 1.8 oz, 5 gal = 3.7 oz, 7.5 gal = 5.5 oz.
+// EfficienSi is oz per acre (32 oz per tank).
+const ESI = ['efficiensi', '8 oz/acre'];
+const SEASON = [
+  {
+    months: 'April and May', t: 'Soil first, then roots.',
+    b: 'The first spray went out on April 11 at 40 degrees. It was C-Soils and Push-Hold+, watered in. Feeding through the leaf started on April 30 with nitrogen, calcium and C-Roots-Aminos in one tank. Push-Hold+ and Humic went down together twice in May.',
+    log: [
+      ['April 11', [['c-soils', '3.7'], ['push-hold-plus', '1.8']], 'Watered in'],
+      ['April 30', [['phosphite-blue', '1.8'], ['c-color-n', '5.5'], ['c-energy-calcium', '3.2'], ['c-roots-aminos', '3.2'], ESI], 'Evening'],
+      ['May 9', [['push-hold-plus', '3.7'], ['humic', '3.7'], ESI]],
+      ['May 22', [['push-hold-plus', '1.8'], ['humic', '3.7'], ['green-glo-max-l', '1.8']], 'Watered in'],
+      ['May 25', [['phosphite-blue', '1.8'], ['c-strength-micros', '1.8'], ['c-color-n', '1.8'], ESI]],
+    ],
+  },
+  {
+    months: 'June and July', t: 'Blue and Roots, all summer.',
+    b: 'Phosphite Blue and C-Roots-Aminos are in every spray listed here from June 1 on, for heat stress and for holding on to roots. C-Energy-Calcium went in with them on June 1, July 10 and July 29.',
+    log: [
+      ['June 1', [['c-roots-aminos', '5.5'], ['phosphite-blue', '1.8'], ['c-color-n', '1.8'], ['c-energy-calcium', '1.8'], ESI]],
+      ['June 7', [['phosphite-blue', '1.8'], ['green-glo-max-l', '1.8'], ['c-color-n', '1.8'], ['c-roots-aminos', '1.8'], ['push-hold-plus', '1.8'], ESI]],
+      ['July 10', [['phosphite-blue', '3.7'], ['c-roots-aminos', '1.8'], ['c-energy-calcium', '1.8']]],
+      ['July 29', [['phosphite-blue', '3.7'], ['c-roots-aminos', '1.8'], ['c-energy-calcium', '1.8'], ['green-glo-max-l', '1.8'], ESI]],
+    ],
+  },
+  {
+    months: 'August and September', t: 'Same tank, on repeat.',
+    b: 'Late summer looks almost boring on paper. Blue, Roots and Green Glo Max L went out all three times. The Green Glo gives you iron color on very little nitrogen.',
+    log: [
+      ['August 11', [['phosphite-blue', '1.8'], ['c-roots-aminos', '1.8'], ['c-energy-calcium', '1.8'], ['green-glo-max-l', '1.8'], ESI]],
+      ['August 26', [['phosphite-blue', '3.7'], ['c-roots-aminos', '3.7'], ['green-glo-max-l', '1.8']]],
+      ['September 10', [['phosphite-blue', '1.8'], ['c-roots-aminos', '1.8'], ['green-glo-max-l', '1.8'], ['c-energy-calcium', '1.8']]],
+    ],
+  },
+].map((c) => ({ ...c, log: c.log.map(([when, mix, how]) => ({ when, how, mix: mix.map(([slug, rate]) => ({ p: bySlug(slug), rate: rate.includes('/') ? rate : `${rate} oz` })) })) }));
+
+// Taken at Springbrook on September 9, 2026.
+const PHOTOS = [
+  { src: '/assets/result-green-pond.jpg', alt: 'Putting green beside a pond, with long evening shadows' },
+  { src: '/assets/result-golf-shade.jpg', alt: 'Green with tree shadows across it' },
+  { src: '/assets/result-green-ball.jpg', alt: 'Golf ball on a tightly mown green' },
+];
+---
+<Base title="Springbrook Country Club" description="The 2026 greens program at Springbrook Country Club in DeWitt, Iowa, spray by spray." ogImage="/assets/result-fairway-sun.jpg" noindex>
+  <section class="wrap" style="padding-top:56px">
+    <div class="hero">
+      <div class="ph-bg"><Img src="/assets/result-fairway-sun.jpg" alt="Late sun over the pond and fountain at Springbrook Country Club" sizes="(min-width:1280px) 1216px, 100vw" loading="eager" fetchpriority="high" /></div>
+      <div class="hero-scrim"></div>
+      <div class="hero-copy">
+        <h1 class="course-h1">Springbrook <em>Country Club.</em></h1>
+        <p style="max-width:440px;padding-bottom:10px">Eighteen holes in DeWitt, Iowa, just down the road from us. Here is what went on the greens in 2026, spray by spray.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap sec stack" style="gap:clamp(56px,8vw,88px)">
+    <div class="g2">
+      <h2 class="h-big">How the greens <em>were fed.</em></h2>
+      <p style="font-size:20px;max-width:540px">This comes straight off the spray notes and the shop whiteboard. These are the 12 sprays marked for greens, April 11 to September 10.</p>
+    </div>
+    {SEASON.map((c) => (
+      <article class="chapter">
+        <div class="stack" style="gap:14px">
+          <span class="kicker">{c.months}</span>
+          <h3>{c.t}</h3>
+          <p style="font-size:19px">{c.b}</p>
+        </div>
+        <dl>
+          {c.log.map((l) => (
+            <div>
+              <dt>{l.when}{l.how && <span>{l.how}</span>}</dt>
+              <dd>{l.mix.map((m) => <span><a href={m.p.href}>{m.p.name}</a> {m.rate}</span>)}</dd>
+            </div>
+          ))}
+        </dl>
+      </article>
+    ))}
+    <div class="stack" style="gap:12px;max-width:760px">
+      <p style="font-size:19px"><b>What else was in the tank.</b> We only list our own products here. The superintendent's program also had fungicides, a growth regulator and other fertilizer in it, and those did their share of the work.</p>
+      <p style="font-size:15px;font-style:italic;color:var(--color-neutral-700)">Rates are ounces per 1,000 square feet, worked out from tank totals over 4 acres of greens. They're a record of one course's season. Go by the label for yours.</p>
+    </div>
+  </section>
+
+  <section class="wrap sec stack" style="gap:32px">
+    <div class="stack" style="gap:14px">
+      <span class="kicker">September 9, 2026</span>
+      <h2 class="h-sec">The course <em>in September.</em></h2>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px">
+      {PHOTOS.map((g) => <div class="ph dots fx"><Img src={g.src} alt={g.alt} sizes="(min-width:900px) 390px, 100vw" style="aspect-ratio:3/4" /></div>)}
+    </div>
+  </section>
+
+  <section class="wrap sec">
+    <div class="g2 s">
+      <h2 class="h-sec">Tees and <em>fairways.</em></h2>
+      <p style="font-size:19px;max-width:540px">Simpler program, same idea. <a href="/products/c-strength-micros">C-Strength-Micros</a> went out at 1.8 ounces per 1,000 through the April sprays. Phosphite Blue was in all five fairway sprays in the records from June 11 to August 30.</p>
+    </div>
+  </section>
+
+  <section class="wrap sec">
+    <div class="g2 c">
+      <h2 class="h-big">What are your <em>greens doing?</em></h2>
+      <div class="stack" style="gap:20px">
+        <p style="font-size:20px;max-width:520px">Call Brent and tell him what you're seeing. He'll go through what Springbrook uses and what would make sense on your ground.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <a href={SITE.phoneHref} class="btn btn-primary btn-lg">Call {SITE.phone}</a>
+          <a href="/contact" class="btn btn-secondary btn-ink btn-lg" data-open-quote>Send a message</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero .course-h1{font-size:clamp(40px,7.4vw,108px)}
+  .hero .ph-bg :global(img){object-position:center 22%}
+  .chapter{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px 64px;align-items:start}
+  .chapter h3{font-size:clamp(28px,3vw,40px);font-weight:600;letter-spacing:-.02em}
+  .chapter dl{margin:0;border-top:3px solid var(--color-text)}
+  .chapter dl>div{display:grid;grid-template-columns:130px 1fr;gap:4px 24px;padding:14px 0;border-bottom:1px solid var(--color-divider)}
+  .chapter dt{font-weight:600;font-size:18px}
+  .chapter dt span{display:block;font-weight:400;font-size:15px;color:var(--color-neutral-700)}
+  .chapter dd{margin:0;display:flex;flex-wrap:wrap;gap:4px 22px;font-size:17px;font-variant-numeric:lining-nums}
+  .chapter dd span{white-space:nowrap}
+  .chapter dd a{text-underline-offset:3px}
+  @media(max-width:860px){.chapter{grid-template-columns:1fr}}
+  @media(max-width:700px){.chapter dl>div{grid-template-columns:1fr}}
+</style>
