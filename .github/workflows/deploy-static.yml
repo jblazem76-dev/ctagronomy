@@ -72,24 +72,17 @@ jobs:
           path: public/assets/opt
           key: opt-${{ hashFiles('public/assets/**', 'scripts/optimize-images.mjs', 'src/data/image-widths.mjs') }}
 
-      - name: TEMP register the domains
+      - name: TEMP form and domain details
         continue-on-error: true
         run: |
-          h="https://${{ steps.app.outputs.host }}"
-          for i in 1 2 3; do curl -s -o /dev/null -w "idle visit $i: %{http_code} ttfb=%{time_starttransfer}\n" "$h/courses/springbrook"; done
-          curl -s -o /dev/null -r 0-99 -w "pdf range: %{http_code} %{size_download}\n" "$h/assets/CTA-Catalog-2026.pdf"
-          for d in www.ctagronomy.com ctagronomy.com; do
-            az staticwebapp hostname set -n "$STATIC_APP" -g "$RESOURCE_GROUP" --hostname "$d" --validation-method dns-txt-token --no-wait -o none || true
-          done
-          for i in $(seq 1 12); do
-            sleep 10
-            t=$(az staticwebapp hostname show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --hostname ctagronomy.com --query validationToken -o tsv || true)
-            [ -n "$t" ] && break
-          done
-          for d in www.ctagronomy.com ctagronomy.com; do
-            az staticwebapp hostname show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --hostname "$d" --query "[domainName||name,status,validationToken,errorMessage]" -o tsv | sed "s/^/DOMAIN $d /" || true
-          done
-          az staticwebapp show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --query "{host:defaultHostname,ip:stableInboundIP,sku:sku.name}" -o json | sed 's/^/APP /'
+          key=$(az containerapp secret show -n "$CONTAINERAPP_NAME" -g "$RESOURCE_GROUP" --secret-name resend-key --query value -o tsv)
+          echo "::add-mask::$key"
+          echo "KEY length ${#key}, starts re_: $([[ $key == re_* ]] && echo yes || echo no)"
+          curl -s -w ' HTTP %{http_code}\n' https://api.resend.com/domains -H "Authorization: Bearer $key" | tr '{}' '()' | sed 's/^/RESEND /'
+          az containerapp logs show -n "$CONTAINERAPP_NAME" -g "$RESOURCE_GROUP" --tail 50 2>/dev/null | grep -i 'form error' | tr '{}' '()' | sed 's/^/LOG /'
+          az staticwebapp hostname show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --hostname www.ctagronomy.com --query "[status,validationToken]" -o tsv | sed 's/^/DOMAIN /'
+          id=$(az staticwebapp show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --query id -o tsv)
+          az rest --method get --url "https://management.azure.com$id?api-version=2024-04-01" --query "properties.stableInboundIP" -o tsv | sed 's/^/IP /'
 
       - name: Build and test
         run: |
