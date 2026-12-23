@@ -1,0 +1,18 @@
+name: TEMP form check
+on:
+  push:
+    branches: [claude/project-thread-2t7dhh]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - run: |
+          key=$(az containerapp secret show -n ctagronomy-app -g nilproof-rg --secret-name resend-key --query value -o tsv)
+          echo "::add-mask::$key"
+          curl -s -w ' HTTP %{http_code}\n' https://api.resend.com/emails -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
+            -d '{"from":"CTA Website <website@ctagronomy.com>","to":["ctagronomy@gmail.com"],"subject":"Website form test","text":"Test of the website form email. No action needed."}' | tr '{}' '()' | sed 's/^/DIAG /'
