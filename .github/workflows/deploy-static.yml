@@ -3,11 +3,12 @@ name: Deploy static site (Azure Static Web Apps, free plan)
 # Builds the site and publishes it to Azure Static Web Apps, which serves the pages without a
 # container that has to start up. /api/form runs as a managed function (see api/).
 #
-# Uses the same AZURE_CREDENTIALS secret as deploy.yml. The app is created on the first run.
+# Secrets: AZURE_CREDENTIALS (same as deploy.yml) and RESEND_API_KEY (a send-only key for the forms).
+# The app is created on the first run.
 
 on:
   push:
-    branches: [main, claude/project-thread-2t7dhh]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -20,7 +21,6 @@ permissions:
 env:
   RESOURCE_GROUP: nilproof-rg
   STATIC_APP: ctagronomy-web
-  CONTAINERAPP_NAME: ctagronomy-app
 
 jobs:
   deploy:
@@ -51,20 +51,17 @@ jobs:
           echo "host=$host" >> "$GITHUB_OUTPUT"
           echo "token=$token" >> "$GITHUB_OUTPUT"
 
-      # The form settings live on the container app. Copy them, so there is one place to change them.
-      - name: Copy form settings
+      # The key must belong to the Resend account where ctagronomy.com is verified; any other is refused with a 403.
+      - name: Set the form's email key
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
           set -euo pipefail
-          key=$(az containerapp secret show -n "$CONTAINERAPP_NAME" -g "$RESOURCE_GROUP" --secret-name resend-key --query value -o tsv)
-          echo "::add-mask::$key"
-          settings=("RESEND_API_KEY=$key")
-          for name in FORM_TO FORM_FROM; do
-            value=$(az containerapp show -n "$CONTAINERAPP_NAME" -g "$RESOURCE_GROUP" \
-              --query "properties.template.containers[0].env[?name=='$name'].value | [0]" -o tsv)
-            if [ -n "$value" ]; then settings+=("$name=$value"); fi
-          done
-          az staticwebapp appsettings set -n "$STATIC_APP" -g "$RESOURCE_GROUP" --setting-names "${settings[@]}" -o none
-          echo "Copied ${#settings[@]} settings"
+          if [ -z "$RESEND_API_KEY" ]; then
+            echo "::warning::The RESEND_API_KEY repository secret is not set, so the quote forms cannot send email."
+            exit 0
+          fi
+          az staticwebapp appsettings set -n "$STATIC_APP" -g "$RESOURCE_GROUP" --setting-names "RESEND_API_KEY=$RESEND_API_KEY" -o none
 
       - name: Cache resized photos
         uses: actions/cache@v4
@@ -99,7 +96,3 @@ jobs:
             sleep 15
           done
           exit 1
-
-      - name: TEMP send one test form
-        run: |
-          curl -s -w ' HTTP %{http_code} %{time_total}s\n' -H 'Content-Type: application/json' -d '{"form":"contact","fullname":"Website test","email":"test@example.com","message":"Test of the website contact form on the new hosting. No action needed.","page":"/contact"}' "https://${{ steps.app.outputs.host }}/api/form" | tr '{}' '()' | sed 's/^/FORM /'
