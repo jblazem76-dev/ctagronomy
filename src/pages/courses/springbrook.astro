@@ -5,6 +5,7 @@ import Img from '../../components/Img.astro';
 import Base from '../../layouts/Base.astro';
 import { bySlug } from '../../data/content.mjs';
 import { SITE } from '../../data/site.mjs';
+import { HERO_SIZES } from '../../data/image-widths.mjs';
 
 // Greens sprays from the 2026 spray notes and whiteboard. CTA products only, in oz per 1,000 sq ft. Tank totals
 // are converted on the 4 acres of greens in the notes: 2.5 gal = 1.8 oz, 5 gal = 3.7 oz, 7.5 gal = 5.5 oz.
@@ -53,7 +54,7 @@ const PHOTOS = [
 <Base title="Springbrook Country Club" description="The 2026 greens program at Springbrook Country Club in DeWitt, Iowa, spray by spray." ogImage="/assets/result-fairway-sun.jpg" noindex>
   <section class="wrap" style="padding-top:56px">
     <div class="hero">
-      <div class="ph-bg"><Img src="/assets/result-fairway-sun.jpg" alt="Late sun over the pond and fountain at Springbrook Country Club" sizes="(min-width:1280px) 1216px, 100vw" loading="eager" fetchpriority="high" /></div>
+      <div class="ph-bg"><Img src="/assets/result-fairway-sun.jpg" alt="Late sun over the pond and fountain at Springbrook Country Club" sizes={HERO_SIZES} loading="eager" fetchpriority="high" /></div>
       <div class="hero-scrim"></div>
       <div class="hero-copy">
         <h1 class="course-h1">Springbrook <em>Country Club.</em></h1>
@@ -96,7 +97,7 @@ const PHOTOS = [
       <h2 class="h-sec">The course <em>in September.</em></h2>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px">
-      {PHOTOS.map((g) => <div class="ph dots fx"><Img src={g.src} alt={g.alt} sizes="(min-width:900px) 390px, 100vw" style="aspect-ratio:3/4" /></div>)}
+      {PHOTOS.map((g) => <div class="ph dots fx"><Img src={g.src} alt={g.alt} sizes="(min-width:900px) 390px, (max-width:600px) 62vw, 100vw" style="aspect-ratio:3/4" /></div>)}
     </div>
   </section>
 

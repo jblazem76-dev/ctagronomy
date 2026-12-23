@@ -42,14 +42,15 @@ ENV PORT=8080
 # Bind to all interfaces (Next.js standalone and many servers read $HOSTNAME).
 ENV HOSTNAME=0.0.0.0
 
-COPY --from=build --chown=node:node /app /app
-# Drop dev dependencies from the image.
-RUN npm prune --omit=dev && npm cache clean --force
+# Only what server.mjs needs. It has no npm dependencies, and dist/ already holds everything from public/.
+# Keep this image small: the app scales to zero, so every cold start waits for the image to be pulled.
+COPY --from=build --chown=node:node /app/package.json /app/server.mjs ./
+COPY --from=build --chown=node:node /app/dist ./dist
 
 USER node
 EXPOSE 8080
-# `npm start` runs server.mjs, which serves dist/ on $PORT.
-CMD ["npm", "start"]
+# Serves dist/ on $PORT. Run node directly: starting through npm only adds start-up time.
+CMD ["node", "server.mjs"]
 
 # ---------------------------------------------------------------------------
 # Adaptation notes
