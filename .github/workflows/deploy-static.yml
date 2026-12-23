@@ -72,12 +72,24 @@ jobs:
           path: public/assets/opt
           key: opt-${{ hashFiles('public/assets/**', 'scripts/optimize-images.mjs', 'src/data/image-widths.mjs') }}
 
-      - name: TEMP time an idle visit and send one test form
+      - name: TEMP register the domains
         continue-on-error: true
         run: |
           h="https://${{ steps.app.outputs.host }}"
           for i in 1 2 3; do curl -s -o /dev/null -w "idle visit $i: %{http_code} ttfb=%{time_starttransfer}\n" "$h/courses/springbrook"; done
-          curl -s -w ' HTTP %{http_code} %{time_total}s\n' -H 'Content-Type: application/json' -d '{"form":"contact","fullname":"Website test","email":"test@example.com","message":"Test of the website contact form on the new hosting. No action needed.","page":"/contact"}' "$h/api/form"
+          curl -s -o /dev/null -r 0-99 -w "pdf range: %{http_code} %{size_download}\n" "$h/assets/CTA-Catalog-2026.pdf"
+          for d in www.ctagronomy.com ctagronomy.com; do
+            az staticwebapp hostname set -n "$STATIC_APP" -g "$RESOURCE_GROUP" --hostname "$d" --validation-method dns-txt-token --no-wait -o none || true
+          done
+          for i in $(seq 1 12); do
+            sleep 10
+            t=$(az staticwebapp hostname show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --hostname ctagronomy.com --query validationToken -o tsv || true)
+            [ -n "$t" ] && break
+          done
+          for d in www.ctagronomy.com ctagronomy.com; do
+            az staticwebapp hostname show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --hostname "$d" --query "[domainName||name,status,validationToken,errorMessage]" -o tsv | sed "s/^/DOMAIN $d /" || true
+          done
+          az staticwebapp show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --query "{host:defaultHostname,ip:stableInboundIP,sku:sku.name}" -o json | sed 's/^/APP /'
 
       - name: Build and test
         run: |
