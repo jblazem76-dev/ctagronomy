@@ -72,6 +72,13 @@ jobs:
           path: public/assets/opt
           key: opt-${{ hashFiles('public/assets/**', 'scripts/optimize-images.mjs', 'src/data/image-widths.mjs') }}
 
+      - name: TEMP time an idle visit and send one test form
+        continue-on-error: true
+        run: |
+          h="https://${{ steps.app.outputs.host }}"
+          for i in 1 2 3; do curl -s -o /dev/null -w "idle visit $i: %{http_code} ttfb=%{time_starttransfer}\n" "$h/courses/springbrook"; done
+          curl -s -w ' HTTP %{http_code} %{time_total}s\n' -H 'Content-Type: application/json' -d '{"form":"contact","fullname":"Website test","email":"test@example.com","message":"Test of the website contact form on the new hosting. No action needed.","page":"/contact"}' "$h/api/form"
+
       - name: Build and test
         run: |
           npm ci
@@ -93,11 +100,9 @@ jobs:
 
       - name: Check the published site
         run: |
-          set -euo pipefail
-          for i in $(seq 1 12); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://${{ steps.app.outputs.host }}/products" || echo 000)
-            echo "[$i] https://${{ steps.app.outputs.host }}/products HTTP $code"
-            [ "$code" = 200 ] && exit 0
-            sleep 10
+          for i in $(seq 1 6); do
+            node scripts/smoke.mjs "https://${{ steps.app.outputs.host }}" && exit 0
+            echo "Attempt $i failed; the new version may still be spreading."
+            sleep 15
           done
           exit 1
