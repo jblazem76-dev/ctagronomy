@@ -2,6 +2,15 @@
 
 Application repository for **ctagronomy-app**, deployed to Azure Container Apps.
 
+## Static hosting
+
+`.github/workflows/deploy-static.yml` publishes every push to `main` to the free Azure Static Web App
+`ctagronomy-web`. Pages come from `dist/`, `/api/form` runs from `api/`, and `scripts/swa-config.mjs` writes the
+redirects, headers and cache rules from the ones in `server.mjs`. `scripts/smoke.mjs` checks the result. The forms
+need the `RESEND_API_KEY` repository secret: a send-only key from the Resend account where ctagronomy.com is verified.
+
+The container app below stays as a fallback until the domain has moved.
+
 ## Deployment
 
 Pushes to `main` trigger [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml),

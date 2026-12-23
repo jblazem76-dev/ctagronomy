@@ -1,0 +1,98 @@
+name: Deploy static site (Azure Static Web Apps, free plan)
+
+# Builds the site and publishes it to Azure Static Web Apps, which serves the pages without a
+# container that has to start up. /api/form runs as a managed function (see api/).
+#
+# Secrets: AZURE_CREDENTIALS (same as deploy.yml) and RESEND_API_KEY (a send-only key for the forms).
+# The app is created on the first run.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-ctagronomy-static
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RESOURCE_GROUP: nilproof-rg
+  STATIC_APP: ctagronomy-web
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Create the app if needed
+        id: app
+        run: |
+          set -euo pipefail
+          if ! az staticwebapp show -n "$STATIC_APP" -g "$RESOURCE_GROUP" -o none 2>/dev/null; then
+            az staticwebapp create -n "$STATIC_APP" -g "$RESOURCE_GROUP" -l eastus2 --sku Free -o none
+          fi
+          host=$(az staticwebapp show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --query defaultHostname -o tsv)
+          token=$(az staticwebapp secrets list -n "$STATIC_APP" -g "$RESOURCE_GROUP" --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          echo "host=$host" >> "$GITHUB_OUTPUT"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+
+      # The key must belong to the Resend account where ctagronomy.com is verified; any other is refused with a 403.
+      - name: Set the form's email key
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RESEND_API_KEY" ]; then
+            echo "::warning::The RESEND_API_KEY repository secret is not set, so the quote forms cannot send email."
+            exit 0
+          fi
+          az staticwebapp appsettings set -n "$STATIC_APP" -g "$RESOURCE_GROUP" --setting-names "RESEND_API_KEY=$RESEND_API_KEY" -o none
+
+      - name: Cache resized photos
+        uses: actions/cache@v4
+        with:
+          path: public/assets/opt
+          key: opt-${{ hashFiles('public/assets/**', 'scripts/optimize-images.mjs', 'src/data/image-widths.mjs') }}
+
+      - name: Build and test
+        run: |
+          npm ci
+          # A fresh checkout stamps every original as newer than the cached copies; the cache key already covers changes.
+          find public/assets/opt -type f -exec touch {} + 2>/dev/null || true
+          npm run build
+          npm test
+          node scripts/swa-config.mjs
+
+      - name: Publish
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.app.outputs.token }}
+          action: upload
+          app_location: dist
+          api_location: api
+          output_location: ''
+          skip_app_build: true
+
+      - name: Check the published site
+        run: |
+          for i in $(seq 1 6); do
+            node scripts/smoke.mjs "https://${{ steps.app.outputs.host }}" && exit 0
+            echo "Attempt $i failed; the new version may still be spreading."
+            sleep 15
+          done
+          exit 1

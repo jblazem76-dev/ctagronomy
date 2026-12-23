@@ -45,6 +45,7 @@ ENV HOSTNAME=0.0.0.0
 # Only what server.mjs needs. It has no npm dependencies, and dist/ already holds everything from public/.
 # Keep this image small: the app scales to zero, so every cold start waits for the image to be pulled.
 COPY --from=build --chown=node:node /app/package.json /app/server.mjs ./
+COPY --from=build --chown=node:node /app/api/src/lib ./api/src/lib
 COPY --from=build --chown=node:node /app/dist ./dist
 
 USER node
