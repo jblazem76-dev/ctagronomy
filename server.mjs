@@ -3,7 +3,7 @@
 // applies 301 redirects, and delivers form submissions by email via Resend.
 //
 // Env: PORT (default 8080), RESEND_API_KEY, FORM_TO (default ctagronomy@gmail.com),
-//      FORM_FROM (a sender on a Resend-verified domain; default onboarding@resend.dev)
+//      FORM_FROM (a sender on a Resend-verified domain; default website@ctagronomy.com)
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { brotliCompress, gzip, constants as zc } from 'node:zlib';

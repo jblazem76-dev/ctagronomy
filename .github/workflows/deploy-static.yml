@@ -72,18 +72,6 @@ jobs:
           path: public/assets/opt
           key: opt-${{ hashFiles('public/assets/**', 'scripts/optimize-images.mjs', 'src/data/image-widths.mjs') }}
 
-      - name: TEMP form and domain details
-        continue-on-error: true
-        run: |
-          key=$(az containerapp secret show -n "$CONTAINERAPP_NAME" -g "$RESOURCE_GROUP" --secret-name resend-key --query value -o tsv)
-          echo "::add-mask::$key"
-          echo "KEY length ${#key}, starts re_: $([[ $key == re_* ]] && echo yes || echo no)"
-          curl -s -w ' HTTP %{http_code}\n' https://api.resend.com/domains -H "Authorization: Bearer $key" | tr '{}' '()' | sed 's/^/RESEND /'
-          az containerapp logs show -n "$CONTAINERAPP_NAME" -g "$RESOURCE_GROUP" --tail 50 2>/dev/null | grep -i 'form error' | tr '{}' '()' | sed 's/^/LOG /'
-          az staticwebapp hostname show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --hostname www.ctagronomy.com --query "[status,validationToken]" -o tsv | sed 's/^/DOMAIN /'
-          id=$(az staticwebapp show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --query id -o tsv)
-          az rest --method get --url "https://management.azure.com$id?api-version=2024-04-01" --query "properties.stableInboundIP" -o tsv | sed 's/^/IP /'
-
       - name: Build and test
         run: |
           npm ci
@@ -111,3 +99,7 @@ jobs:
             sleep 15
           done
           exit 1
+
+      - name: TEMP send one test form
+        run: |
+          curl -s -w ' HTTP %{http_code} %{time_total}s\n' -H 'Content-Type: application/json' -d '{"form":"contact","fullname":"Website test","email":"test@example.com","message":"Test of the website contact form on the new hosting. No action needed.","page":"/contact"}' "https://${{ steps.app.outputs.host }}/api/form" | tr '{}' '()' | sed 's/^/FORM /'

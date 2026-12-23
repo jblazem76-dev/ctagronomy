@@ -1,9 +1,9 @@
 // Form checks and email delivery, shared by the Static Web Apps function (api/src/form.mjs) and server.mjs.
 //
 // Env: RESEND_API_KEY, FORM_TO (default ctagronomy@gmail.com),
-//      FORM_FROM (a sender on a Resend-verified domain; default onboarding@resend.dev)
+//      FORM_FROM (a sender on a Resend-verified domain; default website@ctagronomy.com)
 const TO = process.env.FORM_TO || 'ctagronomy@gmail.com';
-const FROM = process.env.FORM_FROM || 'CTA Website <onboarding@resend.dev>';
+const FROM = process.env.FORM_FROM || 'CTA Website <website@ctagronomy.com>';
 const LIMIT = 32_000;
 
 const REQUIRED = { contact: ['fullname', 'email'], quote: ['fullname', 'email'], dealer: ['fullname', 'company', 'email', 'territory'] };
