@@ -1,0 +1,103 @@
+name: Deploy static site (Azure Static Web Apps, free plan)
+
+# Builds the site and publishes it to Azure Static Web Apps, which serves the pages without a
+# container that has to start up. /api/form runs as a managed function (see api/).
+#
+# Uses the same AZURE_CREDENTIALS secret as deploy.yml. The app is created on the first run.
+
+on:
+  push:
+    branches: [main, claude/project-thread-2t7dhh]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-ctagronomy-static
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RESOURCE_GROUP: nilproof-rg
+  STATIC_APP: ctagronomy-web
+  CONTAINERAPP_NAME: ctagronomy-app
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Create the app if needed
+        id: app
+        run: |
+          set -euo pipefail
+          if ! az staticwebapp show -n "$STATIC_APP" -g "$RESOURCE_GROUP" -o none 2>/dev/null; then
+            az staticwebapp create -n "$STATIC_APP" -g "$RESOURCE_GROUP" -l eastus2 --sku Free -o none
+          fi
+          host=$(az staticwebapp show -n "$STATIC_APP" -g "$RESOURCE_GROUP" --query defaultHostname -o tsv)
+          token=$(az staticwebapp secrets list -n "$STATIC_APP" -g "$RESOURCE_GROUP" --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          echo "host=$host" >> "$GITHUB_OUTPUT"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+
+      # The form settings live on the container app. Copy them, so there is one place to change them.
+      - name: Copy form settings
+        run: |
+          set -euo pipefail
+          key=$(az containerapp secret show -n "$CONTAINERAPP_NAME" -g "$RESOURCE_GROUP" --secret-name resend-key --query value -o tsv)
+          echo "::add-mask::$key"
+          settings=("RESEND_API_KEY=$key")
+          for name in FORM_TO FORM_FROM; do
+            value=$(az containerapp show -n "$CONTAINERAPP_NAME" -g "$RESOURCE_GROUP" \
+              --query "properties.template.containers[0].env[?name=='$name'].value | [0]" -o tsv)
+            if [ -n "$value" ]; then settings+=("$name=$value"); fi
+          done
+          az staticwebapp appsettings set -n "$STATIC_APP" -g "$RESOURCE_GROUP" --setting-names "${settings[@]}" -o none
+          echo "Copied ${#settings[@]} settings"
+
+      - name: Cache resized photos
+        uses: actions/cache@v4
+        with:
+          path: public/assets/opt
+          key: opt-${{ hashFiles('public/assets/**', 'scripts/optimize-images.mjs', 'src/data/image-widths.mjs') }}
+
+      - name: Build and test
+        run: |
+          npm ci
+          # A fresh checkout stamps every original as newer than the cached copies; the cache key already covers changes.
+          find public/assets/opt -type f -exec touch {} + 2>/dev/null || true
+          npm run build
+          npm test
+          node scripts/swa-config.mjs
+
+      - name: Publish
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.app.outputs.token }}
+          action: upload
+          app_location: dist
+          api_location: api
+          output_location: ''
+          skip_app_build: true
+
+      - name: Check the published site
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://${{ steps.app.outputs.host }}/products" || echo 000)
+            echo "[$i] https://${{ steps.app.outputs.host }}/products HTTP $code"
+            [ "$code" = 200 ] && exit 0
+            sleep 10
+          done
+          exit 1

@@ -10,13 +10,14 @@ import { brotliCompress, gzip, constants as zc } from 'node:zlib';
 import { promisify } from 'node:util';
 import { join, extname, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { submitForm } from './api/src/lib/form.mjs';
+
+export { validate } from './api/src/lib/form.mjs';
 
 const brotli = promisify(brotliCompress);
 const gz = promisify(gzip);
 const DIST = resolve(fileURLToPath(new URL('./dist', import.meta.url)));
 const PORT = Number(process.env.PORT) || 8080;
-const TO = process.env.FORM_TO || 'ctagronomy@gmail.com';
-const FROM = process.env.FORM_FROM || 'CTA Website <onboarding@resend.dev>';
 
 // Old URL -> new URL (301). The old site is static .html on GoDaddy, so the likely
 // old paths are the page names with .html. Add real ones from the old site's file list.
@@ -43,7 +44,7 @@ const TYPES = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif',
   '.ico': 'image/x-icon', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.woff': 'font/woff',
 };
-const SECURITY = {
+export const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN',
@@ -124,64 +125,20 @@ async function serve(req, res, pathname) {
 }
 
 /* ---- forms ---- */
-const REQUIRED = { contact: ['fullname', 'email'], quote: ['fullname', 'email'], dealer: ['fullname', 'company', 'email', 'territory'] };
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const LABELS = { fullname: 'Name', org: 'Organization', company: 'Company', email: 'Email', phone: 'Phone', type: 'I manage', customers: 'Customers are mostly', territory: 'Territory', message: 'Message' };
-const hits = new Map(); // naive per-IP rate limit: 8 posts / 10 min
-
-const clip = (v, n = 4000) => String(v ?? '').slice(0, n);
-const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-async function readJson(req, limit = 32_000) {
+async function readBody(req, limit = 32_000) {
   let size = 0; const chunks = [];
   for await (const c of req) { size += c.length; if (size > limit) throw Object.assign(new Error('too large'), { code: 413 }); chunks.push(c); }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-}
-
-export function validate(data) {
-  const kind = REQUIRED[data.form] ? data.form : null;
-  if (!kind) return { ok: false, error: 'unknown form' };
-  for (const f of REQUIRED[kind]) if (!clip(data[f]).trim()) return { ok: false, error: `missing ${f}` };
-  if (!EMAIL.test(clip(data.email).trim())) return { ok: false, error: 'bad email' };
-  return { ok: true, kind };
-}
-
-async function sendMail(kind, data) {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) throw new Error('RESEND_API_KEY not set');
-  const rows = Object.keys(LABELS).filter((k) => data[k]).map((k) => [LABELS[k], clip(data[k])]);
-  const subject = { quote: 'Quote request (popup)', contact: 'Quote request (contact page)', dealer: 'Dealer application' }[kind] + ' — ' + clip(data.fullname, 80);
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: FROM, to: [TO], reply_to: clip(data.email, 200).trim(), subject,
-      html: `<table>${rows.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table><p>Sent from ${esc(clip(data.page, 200))}</p>`,
-      text: rows.map(([k, v]) => `${k}: ${v}`).join('\n'),
-    }),
-  });
-  if (!r.ok) throw new Error('mail provider ' + r.status);
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 async function handleForm(req, res) {
-  const json = (code, obj) => { res.writeHead(code, { ...SECURITY, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
-  if (req.method !== 'POST') return json(405, { ok: false });
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-  const now = Date.now();
-  const recent = (hits.get(ip) || []).filter((t) => now - t < 600_000);
-  if (recent.length >= 8) return json(429, { ok: false });
-  hits.set(ip, [...recent, now]);
-  try {
-    const data = await readJson(req);
-    if (data.website) return json(200, { ok: true }); // honeypot: pretend success
-    const v = validate(data);
-    if (!v.ok) return json(400, v);
-    await sendMail(v.kind, data);
-    return json(200, { ok: true });
-  } catch (e) {
-    console.error('form error:', e.message);
-    return json(e.code === 413 ? 413 : 502, { ok: false });
-  }
+  const { status, body: out } = await submitForm({
+    method: req.method,
+    ip: (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(),
+    readText: () => readBody(req),
+  });
+  res.writeHead(status, { ...SECURITY, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(out));
 }
 
 export const server = createServer(async (req, res) => {
