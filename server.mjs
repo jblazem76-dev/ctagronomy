@@ -205,4 +205,6 @@ export const server = createServer(async (req, res) => {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   server.listen(PORT, '0.0.0.0', () => console.log(`listening on ${PORT}`));
+  // As the container's main process, node ignores SIGTERM unless told otherwise, and Azure would wait 30 s to kill it.
+  process.on('SIGTERM', () => { server.close(() => process.exit(0)); server.closeIdleConnections(); });
 }

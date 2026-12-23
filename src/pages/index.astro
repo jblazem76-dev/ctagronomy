@@ -1,4 +1,5 @@
 ---
+import { HERO_SIZES } from '../data/image-widths.mjs';
 import Img from '../components/Img.astro';
 import Base from '../layouts/Base.astro';
 import { PROGRAMS } from '../data/content.mjs';
@@ -20,11 +21,11 @@ const ld = {
 ---
 <Base>
   <script slot="head" type="application/ld+json" set:html={JSON.stringify(ld)} />
-  <link slot="head" rel="preload" as="image" type="image/avif" imagesrcset="/assets/opt/result-fairway-sun-480.avif 480w, /assets/opt/result-fairway-sun-800.avif 800w, /assets/opt/result-fairway-sun-1280.avif 1280w, /assets/opt/result-fairway-sun-1600.avif 1600w" imagesizes="(min-width:1280px) 1216px, 100vw" fetchpriority="high">
+  <link slot="head" rel="preload" as="image" type="image/avif" imagesrcset="/assets/opt/result-fairway-sun-480.avif 480w, /assets/opt/result-fairway-sun-800.avif 800w, /assets/opt/result-fairway-sun-1280.avif 1280w, /assets/opt/result-fairway-sun-1600.avif 1600w" imagesizes={HERO_SIZES} fetchpriority="high">
   <section class="wrap" style="padding-top:56px">
     <figure style="margin:0">
       <div class="hero">
-        <div class="ph-bg"><Img src={hero} alt="Golf fairway in late-day sun" sizes="(min-width:1280px) 1216px, 100vw" loading="eager" fetchpriority="high" /></div>
+        <div class="ph-bg"><Img src={hero} alt="Golf fairway in late-day sun" sizes={HERO_SIZES} loading="eager" fetchpriority="high" /></div>
         <div class="hero-scrim"></div>
         <div class="hero-copy">
           <h1 class="lines" data-fx-lines><span>High</span><span>Performance.</span><em>Max returns.</em></h1>
@@ -77,7 +78,7 @@ const ld = {
   <section class="wrap sec stack" style="gap:32px">
     <h2 class="h-sec fx hfx">On the surfaces we serve.</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px">
-      {GALLERY.map((g) => <div class="ph dots fx"><Img src={g.src} alt={g.alt} sizes="(min-width:1100px) 300px, (min-width:600px) 50vw, 100vw" style="aspect-ratio:3/4" /></div>)}
+      {GALLERY.map((g) => <div class="ph dots fx"><Img src={g.src} alt={g.alt} sizes="(min-width:1100px) 300px, (min-width:600px) 50vw, 62vw" style="aspect-ratio:3/4" /></div>)}
     </div>
   </section>
 
